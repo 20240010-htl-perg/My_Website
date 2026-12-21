@@ -1,41 +1,41 @@
-// Edit these profiles to make this page yours. Use a photo path such as "images/name.jpg"
-// for avatar, or leave it empty to show the person's initials.
-const profiles = [
-  {
-    name: "Your name",
-    label: "The one making this page",
-    bio: "A curious soul collecting little moments, good stories, and favorite people.",
-    interests: ["Slow mornings", "Good playlists", "Getting outside"],
-    avatar: "",
-    color: "lavender",
-  },
-  {
-    name: "Friend one",
-    label: "Friend since [year]",
-    bio: "The friend who can turn a quick catch-up into an all-day adventure.",
-    interests: ["Coffee dates", "Photography", "Weekend trips"],
-    avatar: "",
-    color: "peach",
-  },
-  {
-    name: "Friend two",
-    label: "Friend since [year]",
-    bio: "Always bringing a fresh idea, a warm laugh, and snacks for the road.",
-    interests: ["Cooking", "Live music", "Long walks"],
-    avatar: "",
-    color: "sage",
-  },
-  {
-    name: "Friend three",
-    label: "Friend since [year]",
-    bio: "A thoughtful listener with a talent for finding the fun in any plan.",
-    interests: ["Books", "Art", "Trying new things"],
-    avatar: "",
-    color: "butter",
-  },
-];
+const storageKey = "my-friends-v1";
+const peopleList = document.querySelector("#people-list");
+const friendForm = document.querySelector("#friend-form");
+const nameInput = document.querySelector("#friend-name");
+const photoInput = document.querySelector("#friend-photo");
+const formMessage = document.querySelector("#form-message");
 
-const peopleGrid = document.querySelector("#people-grid");
+function showMessage(message, isError = false) {
+  formMessage.textContent = message;
+  formMessage.dataset.error = String(isError);
+}
+
+function isFriendList(value) {
+  return (
+    Array.isArray(value) &&
+    value.every(
+      (friend) =>
+        friend &&
+        typeof friend.id === "string" &&
+        typeof friend.name === "string" &&
+        (friend.photo === "" ||
+          (typeof friend.photo === "string" &&
+            friend.photo.startsWith("data:image/jpeg;base64,"))),
+    )
+  );
+}
+
+function loadFriends() {
+  const savedFriends = localStorage.getItem(storageKey);
+  if (savedFriends === null) return [];
+
+  const parsedFriends = JSON.parse(savedFriends);
+  if (!isFriendList(parsedFriends)) {
+    throw new Error("Saved friend list has an unexpected format.");
+  }
+
+  return parsedFriends;
+}
 
 function getInitials(name) {
   return name
@@ -46,65 +46,133 @@ function getInitials(name) {
     .join("");
 }
 
-function createAvatar(profile) {
-  if (profile.avatar) {
-    const image = document.createElement("img");
-    image.className = "profile-avatar-image";
-    image.src = profile.avatar;
-    image.alt = `${profile.name}'s profile`;
-    return image;
+function createFriendCard(friend) {
+  const card = document.createElement("article");
+  card.className = "friend-card";
+
+  if (friend.photo) {
+    const photo = document.createElement("img");
+    photo.className = "friend-photo";
+    photo.src = friend.photo;
+    photo.alt = "";
+    photo.loading = "lazy";
+    card.append(photo);
+  } else {
+    const initials = document.createElement("span");
+    initials.className = "friend-initials";
+    initials.setAttribute("aria-hidden", "true");
+    initials.textContent = getInitials(friend.name);
+    card.append(initials);
   }
 
-  const initials = document.createElement("span");
-  initials.className = "avatar-initials";
-  initials.setAttribute("aria-label", `${profile.name}'s initials`);
-  initials.textContent = getInitials(profile.name);
-  return initials;
-}
-
-function createProfileCard(profile, index) {
-  const card = document.createElement("article");
-  card.className = "profile-card";
-  card.style.setProperty("--card-delay", `${index * 90}ms`);
-
-  const portrait = document.createElement("div");
-  portrait.className = `profile-portrait portrait-${profile.color}`;
-  portrait.append(createAvatar(profile));
-
-  const number = document.createElement("span");
-  number.className = "card-number";
-  number.setAttribute("aria-hidden", "true");
-  number.textContent = String(index + 1).padStart(2, "0");
-  portrait.append(number);
-
-  const details = document.createElement("div");
-  details.className = "profile-details";
-
-  const label = document.createElement("p");
-  label.className = "profile-label";
-  label.textContent = profile.label;
-
-  const name = document.createElement("h3");
-  name.textContent = profile.name;
-
-  const bio = document.createElement("p");
-  bio.className = "profile-bio";
-  bio.textContent = profile.bio;
-
-  const interests = document.createElement("ul");
-  interests.className = "interest-list";
-  interests.setAttribute("aria-label", `Interests: ${profile.interests.join(", ")}`);
-  profile.interests.forEach((interest) => {
-    const item = document.createElement("li");
-    item.textContent = interest;
-    interests.append(item);
-  });
-
-  details.append(label, name, bio, interests);
-  card.append(portrait, details);
+  const name = document.createElement("h2");
+  name.className = "friend-name";
+  name.textContent = friend.name;
+  card.append(name);
   return card;
 }
 
-profiles.forEach((profile, index) => {
-  peopleGrid.append(createProfileCard(profile, index));
+function renderFriends(friends) {
+  peopleList.replaceChildren();
+
+  if (friends.length === 0) {
+    const emptyState = document.createElement("p");
+    emptyState.className = "empty-state";
+    emptyState.textContent = "No friends added yet.";
+    peopleList.append(emptyState);
+    return;
+  }
+
+  friends.forEach((friend) => peopleList.append(createFriendCard(friend)));
+}
+
+function saveFriends(friends) {
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(friends));
+    return true;
+  } catch {
+    showMessage(
+      "Couldn't save this friend. Browser storage may be full or unavailable.",
+      true,
+    );
+    return false;
+  }
+}
+
+function readPhoto(file) {
+  if (!file) return Promise.resolve("");
+  if (!file.type.startsWith("image/")) {
+    return Promise.reject(new Error("Choose an image file."));
+  }
+  if (file.size > 10 * 1024 * 1024) {
+    return Promise.reject(new Error("Choose an image smaller than 10 MB."));
+  }
+
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Couldn't read that image."));
+    reader.onload = () => {
+      const image = new Image();
+      image.onerror = () => reject(new Error("Couldn't open that image."));
+      image.onload = () => {
+        const maxSize = 320;
+        const scale = Math.min(1, maxSize / Math.max(image.width, image.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(image.width * scale);
+        canvas.height = Math.round(image.height * scale);
+
+        const context = canvas.getContext("2d");
+        if (!context) {
+          reject(new Error("Couldn't prepare that image."));
+          return;
+        }
+
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL("image/jpeg", 0.78));
+      };
+      image.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+let friends = [];
+let storageReady = true;
+
+try {
+  friends = loadFriends();
+} catch {
+  storageReady = false;
+  showMessage(
+    "Couldn't load saved friends. Check browser storage and reload the page.",
+    true,
+  );
+  friendForm.querySelector("button").disabled = true;
+}
+
+renderFriends(friends);
+
+friendForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!storageReady) return;
+
+  const name = nameInput.value.trim();
+  if (!name) {
+    showMessage("Enter a name first.", true);
+    nameInput.focus();
+    return;
+  }
+
+  try {
+    const photo = await readPhoto(photoInput.files[0]);
+    const nextFriends = [...friends, { id: crypto.randomUUID(), name, photo }];
+    if (!saveFriends(nextFriends)) return;
+
+    friends = nextFriends;
+    renderFriends(friends);
+    friendForm.reset();
+    showMessage(`Added ${name}.`);
+  } catch (error) {
+    showMessage(error.message || "Couldn't add this friend.", true);
+  }
 });

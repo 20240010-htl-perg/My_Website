@@ -1,9 +1,9 @@
-# Our little circle
+# My friends
 
-A polished, responsive one-page website for introducing yourself and your friends.
+A simple, responsive page for keeping a few friends together.
 
-## Personalize the profiles
+## Add friends
 
-Open `script.js` and edit the `profiles` array. Each profile has a name, a short label, a bio, interests, and an optional avatar path. For example, put a photo in an `images` folder and set `avatar` to `"images/your-photo.jpg"`. Leave `avatar` empty to use initials instead.
+Use the form on the page to add a name and optional photo. Friends are saved in the current browser, so they do not sync to other devices. Clearing the browser's site data will remove the saved list. Photos are resized in the browser before they are saved.
 
-The page is static and needs no install step or backend. Open `index.html` in a browser to view it.
+The page is static and needs no install step or backend. Open `index.html` in a browser to view it, or publish it with GitHub Pages.
